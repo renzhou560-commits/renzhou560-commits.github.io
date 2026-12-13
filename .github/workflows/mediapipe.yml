@@ -1,34 +1,53 @@
-name: Fetch MediaPipe Model
+name: Build and Publish Christmas Tree
 
 on:
   push:
     branches: [main]
-    paths-ignore:
-      - 'mediapipe/**'
+    paths:
+      - 'app/**'
+      - '.github/workflows/mediapipe.yml'
   workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
-  fetch:
+  build-and-publish:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Download MediaPipe HandLandmarker model and WASM
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Prepare photos and MediaPipe assets
         run: |
-          if [ -f "mediapipe/hand_landmarker.task" ] && [ -f "mediapipe/wasm/vision_wasm_internal.wasm" ]; then
-            echo "Already synced"
-            exit 0
+          mkdir -p app/public/photos app/public/mediapipe/wasm
+          for f in app/photos_b64/*.b64; do
+            name=$(basename "$f" .b64)
+            base64 -d "$f" > "app/public/photos/${name}.jpg"
+          done
+          if [ -f "mediapipe/hand_landmarker.task" ]; then
+            cp mediapipe/hand_landmarker.task app/public/mediapipe/hand_landmarker.task
+          else
+            curl -fsSL "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task" -o app/public/mediapipe/hand_landmarker.task
           fi
-          mkdir -p mediapipe/wasm
-          curl -fsSL "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task" -o mediapipe/hand_landmarker.task
-          npm pack @mediapipe/tasks-vision@0.10.18
-          tar -xzf mediapipe-tasks-vision-0.10.18.tgz package/wasm
-          cp -r package/wasm/* mediapipe/wasm/
-          rm -rf package mediapipe-tasks-vision-0.10.18.tgz
+      - name: Install and build
+        working-directory: app
+        run: |
+          npm install
+          cp node_modules/@mediapipe/tasks-vision/wasm/* public/mediapipe/wasm/
+          npm run build
+      - name: Publish built site to repo root for GitHub Pages
+        run: |
+          rm -rf assets photos mediapipe index.html
+          cp -r app/dist/* ./
+          touch .nojekyll
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add mediapipe
-          git commit -m "Bundle self-hosted MediaPipe hand model & WASM"
+          git add -A index.html .nojekyll assets photos mediapipe
+          if git diff --cached --quiet; then
+            echo "No site changes to commit"
+            exit 0
+          fi
+          git commit -m "Publish built 3D Aurora Christmas Tree"
           git push
