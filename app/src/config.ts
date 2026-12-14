@@ -11,14 +11,7 @@ export interface AppConfig {
 export const DEFAULT_CONFIG: AppConfig = {
   title: 'Merry Christmas',
   subtitle: '对着摄像头比划手势，拆开属于我们的冬日星海',
-  photos: [
-    { url: './photos/01.jpg', caption: '十指紧扣 · 2026.11.08' },
-    { url: './photos/02.jpg', caption: '镜头里的我们' },
-    { url: './photos/03.jpg', caption: '一起走过济南的晚风' },
-    { url: './photos/04.jpg', caption: '出发的路上 · 牵着你的手' },
-    { url: './photos/05.jpg', caption: '薯条、卷卷和牵着的手' },
-    { url: './photos/06.jpg', caption: '和你比心 · Merry Christmas' },
-  ],
+  photos: [],
   bgmUrl: undefined,
   particleDensity: 1.0,
 };
