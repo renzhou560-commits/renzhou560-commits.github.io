@@ -1,6 +1,7 @@
 import './style.css';
 import { loadEffectiveConfig } from './config';
 import { ChristmasScene } from './scene/ChristmasScene';
+import { createDefaultPhotoItems } from './scene/defaultCards';
 import { HandTracker } from './gesture/handTracker';
 import { ChristmasMusicBox } from './audio/musicBox';
 import type { GestureType, PhotoItem, SceneState } from './types';
@@ -80,7 +81,11 @@ function bootstrap(): void {
     },
   });
 
-  let currentPhotos: PhotoItem[] = config.photos.map((p, i) => ({ id: `cfg-${i}`, url: p.url, caption: p.caption }));
+  let currentPhotos: PhotoItem[] =
+    config.photos.length > 0
+      ? config.photos.map((p, i) => ({ id: `cfg-${i}`, url: p.url, caption: p.caption }))
+      : createDefaultPhotoItems();
+  let usingDefaultCards = config.photos.length === 0;
   scene.setPhotos(currentPhotos);
 
   const musicBox = new ChristmasMusicBox(config.bgmUrl);
@@ -166,7 +171,12 @@ function bootstrap(): void {
       url: URL.createObjectURL(file),
       caption: file.name.replace(/\.[^.]+$/, ''),
     }));
-    currentPhotos = [...currentPhotos, ...uploadedItems];
+    if (usingDefaultCards) {
+      currentPhotos = uploadedItems;
+      usingDefaultCards = false;
+    } else {
+      currentPhotos = [...currentPhotos, ...uploadedItems];
+    }
     scene.setPhotos(currentPhotos);
     scene.setState('SCATTER');
     showToast(`已加入 ${uploadedItems.length} 张照片，捏合或点击即可放大查看`, 3000);
