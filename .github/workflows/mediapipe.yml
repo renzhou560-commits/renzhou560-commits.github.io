@@ -21,19 +21,22 @@ jobs:
           node-version: '20'
       - name: Prepare photos and MediaPipe assets
         run: |
-          mkdir -p app/public/photos app/public/mediapipe/wasm
-          node -e "
-            const fs = require('fs');
-            const path = require('path');
-            const dir = 'app/photos_b64';
-            for (const f of fs.readdirSync(dir)) {
-              if (!f.endsWith('.b64')) continue;
-              const raw = fs.readFileSync(path.join(dir, f), 'utf8').replace(/\s+/g, '');
-              const out = path.join('app/public/photos', f.replace(/\.b64$/, '.jpg'));
-              fs.writeFileSync(out, Buffer.from(raw, 'base64'));
-              console.log('Decoded', out, fs.statSync(out).size, 'bytes');
-            }
-          "
+          mkdir -p app/public/mediapipe/wasm
+          if [ -d "app/photos_b64" ]; then
+            mkdir -p app/public/photos
+            node -e "
+              const fs = require('fs');
+              const path = require('path');
+              const dir = 'app/photos_b64';
+              for (const f of fs.readdirSync(dir)) {
+                if (!f.endsWith('.b64')) continue;
+                const raw = fs.readFileSync(path.join(dir, f), 'utf8').replace(/\s+/g, '');
+                const out = path.join('app/public/photos', f.replace(/\.b64$/, '.jpg'));
+                fs.writeFileSync(out, Buffer.from(raw, 'base64'));
+                console.log('Decoded', out, fs.statSync(out).size, 'bytes');
+              }
+            "
+          fi
           if [ -f "mediapipe/hand_landmarker.task" ]; then
             cp mediapipe/hand_landmarker.task app/public/mediapipe/hand_landmarker.task
           else
@@ -48,7 +51,10 @@ jobs:
       - name: Publish built site to repo root for GitHub Pages
         run: |
           rm -rf assets photos index.html
-          cp -r app/dist/index.html app/dist/assets app/dist/photos ./
+          cp -r app/dist/index.html app/dist/assets ./
+          if [ -d "app/dist/photos" ]; then
+            cp -r app/dist/photos ./
+          fi
           if [ ! -f "mediapipe/hand_landmarker.task" ]; then
             rm -rf mediapipe
             cp -r app/dist/mediapipe ./
@@ -56,7 +62,10 @@ jobs:
           touch .nojekyll
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add -A index.html .nojekyll assets photos mediapipe
+          git add -A index.html .nojekyll assets mediapipe
+          if git ls-files --error-unmatch photos >/dev/null 2>&1 || [ -d "photos" ]; then
+            git add -A photos
+          fi
           if git diff --cached --quiet; then
             echo "No site changes to commit"
             exit 0
